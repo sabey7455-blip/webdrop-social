@@ -116,7 +116,9 @@ export default function LoginPage() {
               />
               <span>Remember me</span>
             </label>
-            <span style={{ color: 'var(--ivory-faint)', fontSize: '0.78rem' }}>AES-256 protected</span>
+            <Link href="/forgot-password" style={{ color: 'var(--champagne)', fontSize: '0.8rem', fontWeight: 500 }}>
+              Forgot password?
+            </Link>
           </div>
 
           <button type="submit" className="btn-ivory" disabled={busy} style={{ width: '100%', marginTop: 6 }}>
