@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, MessageCircle, ShieldOff, Trash2, X } from 'lucide-react';
+import { AdminBadge } from '@/components/AdminBadge';
 import { AppShell } from '@/components/AppShell';
 import { Avatar } from '@/components/Avatar';
 import { getCountryFlag, getCountryName } from '@/lib/constants';
@@ -17,6 +18,7 @@ interface Person {
   city: string;
   avatarUrl: string | null;
   isOnline: boolean;
+  role?: 'user' | 'admin';
 }
 
 interface ConnectionItem {
@@ -132,7 +134,10 @@ function ConnectionsInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
                 <Link href={`/u/${item.user.username}`} style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
                   <Avatar src={item.user.avatarUrl} name={item.user.displayName} size={46} online={item.user.isOnline} />
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600 }}>{item.user.displayName}, {item.user.age}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontWeight: 600 }}>
+                      <span>{item.user.displayName}, {item.user.age}</span>
+                      {item.user.role === 'admin' && <AdminBadge />}
+                    </div>
                     <div style={{ fontSize: '0.78rem', color: 'var(--ivory-faint)' }}>
                       @{item.user.username} · {getCountryFlag(item.user.country)} {getCountryName(item.user.country)}
                     </div>
@@ -162,7 +167,10 @@ function ConnectionsInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
                 <Link href={`/u/${item.user.username}`} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <Avatar src={item.user.avatarUrl} name={item.user.displayName} size={46} />
                   <div>
-                    <div style={{ fontWeight: 600 }}>{item.user.displayName}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontWeight: 600 }}>
+                      <span>{item.user.displayName}</span>
+                      {item.user.role === 'admin' && <AdminBadge />}
+                    </div>
                     <div style={{ fontSize: '0.78rem', color: 'var(--ivory-faint)' }}>
                       @{item.user.username} · {getCountryFlag(item.user.country)} wants to be friends
                     </div>
@@ -192,7 +200,10 @@ function ConnectionsInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
                 <Link href={`/u/${item.user.username}`} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <Avatar src={item.user.avatarUrl} name={item.user.displayName} size={44} />
                   <div>
-                    <div style={{ fontWeight: 600 }}>{item.user.displayName}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontWeight: 600 }}>
+                      <span>{item.user.displayName}</span>
+                      {item.user.role === 'admin' && <AdminBadge />}
+                    </div>
                     <div style={{ fontSize: '0.78rem', color: 'var(--ivory-faint)' }}>Waiting for acceptance</div>
                   </div>
                 </Link>
@@ -214,7 +225,10 @@ function ConnectionsInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <Avatar src={p.avatarUrl} name={p.displayName} size={42} />
                 <div>
-                  <div style={{ fontWeight: 600 }}>{p.displayName}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontWeight: 600 }}>
+                    <span>{p.displayName}</span>
+                    {p.role === 'admin' && <AdminBadge />}
+                  </div>
                   <div style={{ fontSize: '0.78rem', color: 'var(--ivory-faint)' }}>@{p.username}</div>
                 </div>
               </div>

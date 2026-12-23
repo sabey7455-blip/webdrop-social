@@ -12,6 +12,7 @@ import {
   Trash2,
   X
 } from 'lucide-react';
+import { AdminBadge } from '@/components/AdminBadge';
 import { AppShell } from '@/components/AppShell';
 import { Avatar } from '@/components/Avatar';
 import { ReportModal } from '@/components/ReportModal';
@@ -35,6 +36,7 @@ interface PostItem {
     displayName: string;
     avatarUrl: string | null;
     country: string;
+    role?: 'user' | 'admin';
   };
 }
 
@@ -48,6 +50,7 @@ interface CommentItem {
     username: string;
     displayName: string;
     avatarUrl: string | null;
+    role?: 'user' | 'admin';
   };
 }
 
@@ -353,7 +356,7 @@ function FeedInner() {
         </div>
       ) : posts.length === 0 ? (
         <div className="glass-panel" style={{ padding: 40, textAlign: 'center', color: 'var(--ivory-muted)' }}>
-          No stories yet. Share the very first photo above!
+          No stories from real members yet. Share the very first photo above!
         </div>
       ) : (
         posts.map((post) => (
@@ -363,9 +366,10 @@ function FeedInner() {
               <Link href={`/u/${post.author.username}`} style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                 <Avatar src={post.author.avatarUrl} name={post.author.displayName} size={40} />
                 <div>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 600 }}>
-                    {post.author.displayName}{' '}
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontSize: '0.9rem', fontWeight: 600 }}>
+                    <span>{post.author.displayName}</span>
                     <span style={{ fontWeight: 400 }}>{getCountryFlag(post.author.country)}</span>
+                    {post.author.role === 'admin' && <AdminBadge />}
                   </div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--ivory-faint)' }}>
                     @{post.author.username}
@@ -449,8 +453,9 @@ function FeedInner() {
 
               {post.caption && (
                 <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.5 }}>
-                  <Link href={`/u/${post.author.username}`} style={{ fontWeight: 600, marginRight: 6 }}>
-                    @{post.author.username}
+                  <Link href={`/u/${post.author.username}`} style={{ fontWeight: 600, marginRight: 6, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <span>@{post.author.username}</span>
+                    {post.author.role === 'admin' && <AdminBadge />}
                   </Link>
                   <span style={{ color: 'var(--ivory-muted)' }}>{post.caption}</span>
                 </p>
@@ -464,8 +469,9 @@ function FeedInner() {
                     (commentsByPost[post.id] ?? []).map((c) => (
                       <div key={c.id} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, fontSize: '0.84rem' }}>
                         <div>
-                          <Link href={`/u/${c.author.username}`} style={{ fontWeight: 600, marginRight: 6 }}>
-                            @{c.author.username}
+                          <Link href={`/u/${c.author.username}`} style={{ fontWeight: 600, marginRight: 6, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                            <span>@{c.author.username}</span>
+                            {c.author.role === 'admin' && <AdminBadge />}
                           </Link>
                           <span style={{ color: 'var(--ivory-muted)' }}>{c.body}</span>
                         </div>

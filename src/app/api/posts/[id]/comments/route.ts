@@ -24,10 +24,12 @@ export async function GET(
   const rows = getDb()
     .prepare(
       `SELECT c.id, c.body, c.created_at, c.user_id,
-              u.username, u.display_name, u.avatar_url
+              u.username, u.display_name, u.avatar_url, u.role
        FROM post_comments c
        JOIN users u ON u.id = c.user_id
        WHERE c.post_id = ?
+         AND u.is_demo = 0
+         AND u.status = 'active'
          AND c.user_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?)
          AND c.user_id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = ?)
        ORDER BY c.created_at ASC
@@ -41,6 +43,7 @@ export async function GET(
       username: string;
       display_name: string;
       avatar_url: string | null;
+      role: 'user' | 'admin';
     }>;
 
   return NextResponse.json({
@@ -53,7 +56,8 @@ export async function GET(
         id: r.user_id,
         username: r.username,
         displayName: r.display_name,
-        avatarUrl: r.avatar_url
+        avatarUrl: r.avatar_url,
+        role: r.role === 'admin' ? 'admin' : 'user'
       }
     }))
   });
@@ -104,7 +108,8 @@ export async function POST(
           id: user.id,
           username: user.username,
           displayName: user.displayName,
-          avatarUrl: user.avatarUrl
+          avatarUrl: user.avatarUrl,
+          role: user.role
         }
       }
     },

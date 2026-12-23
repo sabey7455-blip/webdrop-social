@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 import { Camera, Check, Copy, Download, QrCode, Search, Upload } from 'lucide-react';
+import { AdminBadge } from '@/components/AdminBadge';
 import { AppShell, ClientUser } from '@/components/AppShell';
 import { Avatar } from '@/components/Avatar';
 import { getCountryFlag, getCountryName } from '@/lib/constants';
@@ -174,7 +175,10 @@ function QrInner({ user }: { user: ClientUser }) {
         <div className="glass-card" style={{ padding: 28, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
           <Avatar src={user.avatarUrl} name={user.displayName} size={68} />
           <div style={{ textAlign: 'center' }}>
-            <div className="font-display" style={{ fontSize: '1.65rem', fontWeight: 600 }}>{user.displayName}</div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <span className="font-display" style={{ fontSize: '1.65rem', fontWeight: 600 }}>{user.displayName}</span>
+              {user.role === 'admin' && <AdminBadge size="md" />}
+            </div>
             <div style={{ fontSize: '0.84rem', color: 'var(--champagne)' }}>
               @{user.username} · {getCountryFlag(user.country)} {getCountryName(user.country)}
             </div>

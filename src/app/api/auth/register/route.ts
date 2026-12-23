@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
 import { generateId, hashPassword } from '@/lib/crypto';
-import { attachSessionCookie, createSession } from '@/lib/auth';
+import { attachSessionCookie, createSession, isConfiguredAdminEmail } from '@/lib/auth';
 import { registerSchema } from '@/lib/validation';
 import {
   checkRateLimit,
@@ -44,13 +44,15 @@ export async function POST(req: Request) {
   const userId = generateId();
   const now = Date.now();
   const passwordHash = hashPassword(d.password);
+  const role = isConfiguredAdminEmail(d.email) ? 'admin' : 'user';
 
   db.prepare(
     `INSERT INTO users (
       id, email, username, password_hash, display_name, age, gender, country, city,
       native_language, learning_language, looking_for, bio, interests_json,
-      avatar_media_id, avatar_url, is_demo, created_at, last_active_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 'language', '', '[]', NULL, NULL, 0, ?, ?)`
+      avatar_media_id, avatar_url, is_demo, role, status, suspended_until, ban_reason,
+      created_at, last_active_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 'language', '', '[]', NULL, NULL, 0, ?, 'active', NULL, NULL, ?, ?)`
   ).run(
     userId,
     d.email,
@@ -62,6 +64,7 @@ export async function POST(req: Request) {
     d.country.toUpperCase(),
     d.nativeLanguage,
     d.learningLanguage,
+    role,
     now,
     now
   );
@@ -80,7 +83,9 @@ export async function POST(req: Request) {
         gender: d.gender,
         country: d.country.toUpperCase(),
         nativeLanguage: d.nativeLanguage,
-        learningLanguage: d.learningLanguage
+        learningLanguage: d.learningLanguage,
+        role,
+        status: 'active' as const
       }
     },
     { status: 201 }

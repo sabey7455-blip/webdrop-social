@@ -12,6 +12,7 @@ import {
   Trash2,
   X
 } from 'lucide-react';
+import { AdminBadge } from '@/components/AdminBadge';
 import { AppShell } from '@/components/AppShell';
 import { Avatar } from '@/components/Avatar';
 import { getCountryFlag, QUICK_EMOJIS } from '@/lib/constants';
@@ -30,6 +31,7 @@ interface ConversationItem {
     country: string;
     avatarUrl: string | null;
     isOnline: boolean;
+    role?: 'user' | 'admin';
   };
 }
 
@@ -282,8 +284,11 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
                   <Avatar src={c.otherUser.avatarUrl} name={c.otherUser.displayName} size={42} online={c.otherUser.isOnline} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                      <span style={{ fontWeight: 600, fontSize: '0.88rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {c.otherUser.displayName} {getCountryFlag(c.otherUser.country)}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, fontWeight: 600, fontSize: '0.88rem' }}>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {c.otherUser.displayName} {getCountryFlag(c.otherUser.country)}
+                        </span>
+                        {c.otherUser.role === 'admin' && <AdminBadge />}
                       </span>
                       {c.unreadCount > 0 && <span className="nav-badge">{c.unreadCount}</span>}
                     </div>
@@ -325,7 +330,10 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
                 <Link href={`/u/${activeConv.otherUser.username}`} style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                   <Avatar src={activeConv.otherUser.avatarUrl} name={activeConv.otherUser.displayName} size={38} online={activeConv.otherUser.isOnline} />
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>{activeConv.otherUser.displayName}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: '0.92rem' }}>
+                      <span>{activeConv.otherUser.displayName}</span>
+                      {activeConv.otherUser.role === 'admin' && <AdminBadge />}
+                    </div>
                     <div style={{ fontSize: '0.73rem', color: 'var(--ivory-faint)' }}>@{activeConv.otherUser.username}</div>
                   </div>
                 </Link>

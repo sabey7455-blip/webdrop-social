@@ -11,8 +11,10 @@ import {
   MessageCircle,
   QrCode,
   Settings,
+  Shield,
   User as UserIcon
 } from 'lucide-react';
+import { AdminBadge } from './AdminBadge';
 import { Avatar } from './Avatar';
 
 export interface ClientUser {
@@ -30,6 +32,7 @@ export interface ClientUser {
   bio: string;
   interests: string[];
   avatarUrl: string | null;
+  role?: 'user' | 'admin';
 }
 
 interface AppShellProps {
@@ -97,7 +100,8 @@ export function AppShell({ children }: AppShellProps) {
     { href: '/connections', label: 'Friends', icon: HeartHandshake, badge: pendingRequests },
     { href: '/qr', label: 'QR Connect', icon: QrCode, badge: 0 },
     { href: `/u/${user.username}`, label: 'My Profile', icon: UserIcon, badge: 0 },
-    { href: '/settings', label: 'Settings', icon: Settings, badge: 0 }
+    { href: '/settings', label: 'Settings', icon: Settings, badge: 0 },
+    ...(user.role === 'admin' ? [{ href: '/admin', label: 'Admin', icon: Shield, badge: 0 }] : [])
   ];
 
   const mobileTabs = [
@@ -152,8 +156,11 @@ export function AppShell({ children }: AppShellProps) {
         >
           <Avatar src={user.avatarUrl} name={user.displayName} size={38} />
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: '0.84rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {user.displayName}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+              <span style={{ fontSize: '0.84rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user.displayName}
+              </span>
+              {user.role === 'admin' && <AdminBadge />}
             </div>
             <div style={{ fontSize: '0.73rem', color: 'var(--ivory-faint)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               @{user.username}
@@ -180,6 +187,11 @@ export function AppShell({ children }: AppShellProps) {
           <span className="font-display" style={{ fontSize: '1.35rem', fontWeight: 600 }}>Webdrop</span>
         </Link>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {user.role === 'admin' && (
+            <Link href="/admin" className="btn-glass btn-sm" style={{ padding: '0 10px', color: '#f3cf95', borderColor: 'rgba(242,206,152,0.45)' }} aria-label="Admin panel">
+              <Shield size={16} />
+            </Link>
+          )}
           <Link href="/connections" className="btn-glass btn-sm" style={{ padding: '0 10px', position: 'relative' }} aria-label="Connections">
             <HeartHandshake size={16} />
             {pendingRequests > 0 && (

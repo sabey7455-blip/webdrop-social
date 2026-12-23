@@ -8,6 +8,9 @@ export const SESSION_COOKIE_NAME = 'webdrop_session';
 const SHORT_SESSION_MS = 24 * 60 * 60 * 1000;       // 24 hours
 const REMEMBER_SESSION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
+export type UserRole = 'user' | 'admin';
+export type UserStatus = 'active' | 'suspended' | 'banned';
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -24,6 +27,8 @@ export interface AuthUser {
   interests: string[];
   avatarMediaId: string | null;
   avatarUrl: string | null;
+  role: UserRole;
+  status: UserStatus;
   createdAt: number;
   lastActiveAt: number;
   sessionId: string;
@@ -47,8 +52,32 @@ interface RawSessionRow {
   interests_json: string;
   avatar_media_id: string | null;
   avatar_url: string | null;
+  role: UserRole;
+  status: UserStatus;
+  suspended_until: number | null;
+  ban_reason: string | null;
   created_at: number;
   last_active_at: number;
+}
+
+export function getConfiguredAdminEmails(): string[] {
+  return (process.env.ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function isConfiguredAdminEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
+  return getConfiguredAdminEmails().includes(normalized);
+}
+
+export function promoteIfConfiguredAdmin(userId: string, email: string, currentRole: UserRole): UserRole {
+  if (currentRole === 'admin') return 'admin';
+  if (!isConfiguredAdminEmail(email)) return currentRole;
+  getDb().prepare(`UPDATE users SET role = 'admin' WHERE id = ?`).run(userId);
+  return 'admin';
 }
 
 export async function getSessionUser(): Promise<AuthUser | null> {
@@ -68,7 +97,8 @@ export async function getSessionUser(): Promise<AuthUser | null> {
         s.expires_at,
         u.id, u.email, u.username, u.display_name, u.age, u.gender, u.country, u.city,
         u.native_language, u.learning_language, u.looking_for, u.bio, u.interests_json,
-        u.avatar_media_id, u.avatar_url, u.created_at, u.last_active_at
+        u.avatar_media_id, u.avatar_url, u.role, u.status, u.suspended_until, u.ban_reason,
+        u.created_at, u.last_active_at
       FROM sessions s
       JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ?
@@ -81,6 +111,25 @@ export async function getSessionUser(): Promise<AuthUser | null> {
     db.prepare('DELETE FROM sessions WHERE id = ?').run(row.session_id);
     return null;
   }
+
+  let effectiveStatus: UserStatus = row.status;
+  if (row.status === 'banned') {
+    db.prepare('DELETE FROM sessions WHERE id = ?').run(row.session_id);
+    return null;
+  }
+  if (row.status === 'suspended') {
+    if (row.suspended_until !== null && row.suspended_until <= now) {
+      db.prepare(
+        `UPDATE users SET status = 'active', suspended_until = NULL, ban_reason = NULL WHERE id = ?`
+      ).run(row.id);
+      effectiveStatus = 'active';
+    } else {
+      db.prepare('DELETE FROM sessions WHERE id = ?').run(row.session_id);
+      return null;
+    }
+  }
+
+  const effectiveRole = promoteIfConfiguredAdmin(row.id, row.email, row.role);
 
   // Update last_active_at occasionally (every >60s)
   if (now - row.last_active_at > 60_000) {
@@ -103,6 +152,8 @@ export async function getSessionUser(): Promise<AuthUser | null> {
     interests: safeParseInterests(row.interests_json),
     avatarMediaId: row.avatar_media_id,
     avatarUrl: row.avatar_url,
+    role: effectiveRole,
+    status: effectiveStatus,
     createdAt: row.created_at,
     lastActiveAt: row.last_active_at,
     sessionId: row.session_id
@@ -161,6 +212,20 @@ export async function requireApiAuth(): Promise<
     return {
       user: null,
       error: NextResponse.json({ error: 'Authentication required' }, { status: 401 })
+    };
+  }
+  return { user, error: null };
+}
+
+export async function requireAdminApiAuth(): Promise<
+  { user: AuthUser; error: null } | { user: null; error: NextResponse }
+> {
+  const { user, error } = await requireApiAuth();
+  if (error) return { user: null, error };
+  if (user.role !== 'admin') {
+    return {
+      user: null,
+      error: NextResponse.json({ error: 'Admin access required' }, { status: 403 })
     };
   }
   return { user, error: null };

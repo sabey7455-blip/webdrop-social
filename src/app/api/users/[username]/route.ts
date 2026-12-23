@@ -25,7 +25,7 @@ export async function GET(
 
   const db = getDb();
   const row = db
-    .prepare(`SELECT ${PUBLIC_USER_COLS} FROM users WHERE username = ?`)
+    .prepare(`SELECT ${PUBLIC_USER_COLS} FROM users WHERE username = ? AND is_demo = 0 AND status = 'active'`)
     .get(clean) as PublicUserRow | undefined;
 
   if (!row) return jsonError('User not found', 404);

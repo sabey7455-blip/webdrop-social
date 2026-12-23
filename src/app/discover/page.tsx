@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MessageCircle, RotateCcw, Search, SlidersHorizontal, UserPlus } from 'lucide-react';
+import { AdminBadge } from '@/components/AdminBadge';
 import { AppShell } from '@/components/AppShell';
 import { Avatar } from '@/components/Avatar';
 import { COUNTRIES, GENDERS, getCountryFlag, getCountryName, LANGUAGES, LOOKING_FOR_OPTIONS } from '@/lib/constants';
@@ -23,6 +24,7 @@ interface ProfileCard {
   interests: string[];
   avatarUrl: string | null;
   isOnline: boolean;
+  role?: 'user' | 'admin';
 }
 
 function DiscoverInner() {
@@ -221,7 +223,7 @@ function DiscoverInner() {
         </div>
       ) : users.length === 0 ? (
         <div className="glass-panel" style={{ padding: 40, textAlign: 'center', color: 'var(--ivory-muted)' }}>
-          No profiles matched those filters. Try widening the age range or clearing country.
+          No real members matched those filters yet. Try widening the age range or clearing filters to see everyone who has joined Webdrop.
         </div>
       ) : (
         <div className="discover-grid">
@@ -230,8 +232,11 @@ function DiscoverInner() {
               <Link href={`/u/${u.username}`} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <Avatar src={u.avatarUrl} name={u.displayName} size={52} online={u.isOnline} />
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: '0.96rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {u.displayName}, {u.age}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                    <span style={{ fontWeight: 600, fontSize: '0.96rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {u.displayName}, {u.age}
+                    </span>
+                    {u.role === 'admin' && <AdminBadge />}
                   </div>
                   <div style={{ fontSize: '0.78rem', color: 'var(--ivory-faint)' }}>
                     @{u.username}

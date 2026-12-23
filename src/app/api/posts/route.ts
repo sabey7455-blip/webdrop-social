@@ -30,13 +30,15 @@ export async function GET(req: Request) {
     .prepare(
       `SELECT
         p.id, p.user_id, p.image_url, p.caption, p.location, p.filter, p.created_at,
-        u.username, u.display_name, u.avatar_url, u.country,
+        u.username, u.display_name, u.avatar_url, u.country, u.role,
         (SELECT COUNT(*) FROM post_likes pl WHERE pl.post_id = p.id) AS like_count,
         (SELECT COUNT(*) FROM post_comments pc WHERE pc.post_id = p.id) AS comment_count,
         EXISTS(SELECT 1 FROM post_likes pl2 WHERE pl2.post_id = p.id AND pl2.user_id = ?) AS liked_by_me
       FROM posts p
       JOIN users u ON u.id = p.user_id
-      WHERE p.user_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?)
+      WHERE u.is_demo = 0
+        AND u.status = 'active'
+        AND p.user_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?)
         AND p.user_id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = ?)
         ${authorClause}
       ORDER BY p.created_at DESC
@@ -54,6 +56,7 @@ export async function GET(req: Request) {
       display_name: string;
       avatar_url: string | null;
       country: string;
+      role: 'user' | 'admin';
       like_count: number;
       comment_count: number;
       liked_by_me: number;
@@ -77,7 +80,8 @@ export async function GET(req: Request) {
         username: r.username,
         displayName: r.display_name,
         avatarUrl: r.avatar_url,
-        country: r.country
+        country: r.country,
+        role: r.role === 'admin' ? 'admin' : 'user'
       }
     }))
   });
@@ -138,7 +142,8 @@ export async function POST(req: Request) {
           username: user.username,
           displayName: user.displayName,
           avatarUrl: user.avatarUrl,
-          country: user.country
+          country: user.country,
+          role: user.role
         }
       }
     },

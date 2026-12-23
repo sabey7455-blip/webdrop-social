@@ -16,6 +16,7 @@ import {
   UserPlus,
   X
 } from 'lucide-react';
+import { AdminBadge } from '@/components/AdminBadge';
 import { AppShell } from '@/components/AppShell';
 import { Avatar } from '@/components/Avatar';
 import { ReportModal } from '@/components/ReportModal';
@@ -37,6 +38,7 @@ interface ProfileData {
     interests: string[];
     avatarUrl: string | null;
     isOnline: boolean;
+    role?: 'user' | 'admin';
   };
   isSelf: boolean;
   friendCount: number;
@@ -152,9 +154,12 @@ function ProfileInner({ username, refreshMe }: { username: string; refreshMe: ()
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center' }}>
           <Avatar src={p.avatarUrl} name={p.displayName} size={96} online={p.isOnline} />
           <div style={{ flex: 1, minWidth: 220 }}>
-            <h1 className="font-display" style={{ fontSize: '2.2rem', margin: 0, fontWeight: 600, lineHeight: 1.05 }}>
-              {p.displayName}, {p.age}
-            </h1>
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <h1 className="font-display" style={{ fontSize: '2.2rem', margin: 0, fontWeight: 600, lineHeight: 1.05 }}>
+                {p.displayName}, {p.age}
+              </h1>
+              {p.role === 'admin' && <AdminBadge size="md" />}
+            </div>
             <div style={{ fontSize: '0.88rem', color: 'var(--champagne)', marginTop: 4 }}>
               @{p.username} · {getCountryFlag(p.country)} {p.city ? `${p.city}, ` : ''}{getCountryName(p.country)}
             </div>

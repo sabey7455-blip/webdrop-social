@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
 import { verifyPassword } from '@/lib/crypto';
-import { attachSessionCookie, createSession } from '@/lib/auth';
+import {
+  attachSessionCookie,
+  createSession,
+  promoteIfConfiguredAdmin,
+  UserRole,
+  UserStatus
+} from '@/lib/auth';
 import { loginSchema } from '@/lib/validation';
 import {
   checkRateLimit,
@@ -39,7 +45,7 @@ export async function POST(req: Request) {
   const user = db
     .prepare(
       `SELECT id, email, username, display_name, password_hash, age, gender, country,
-              native_language, learning_language, avatar_url
+              native_language, learning_language, avatar_url, role, status, suspended_until, ban_reason
        FROM users WHERE email = ?`
     )
     .get(email) as
@@ -55,6 +61,10 @@ export async function POST(req: Request) {
         native_language: string;
         learning_language: string;
         avatar_url: string | null;
+        role: UserRole;
+        status: UserStatus;
+        suspended_until: number | null;
+        ban_reason: string | null;
       }
     | undefined;
 
@@ -64,9 +74,30 @@ export async function POST(req: Request) {
     return jsonError('Invalid email or password.', 401);
   }
 
+  const now = Date.now();
+  if (user.status === 'banned') {
+    const reasonText = user.ban_reason ? ` Reason: ${user.ban_reason}` : '';
+    return jsonError(`This account has been permanently banned.${reasonText}`, 403);
+  }
+  if (user.status === 'suspended') {
+    if (user.suspended_until !== null && user.suspended_until <= now) {
+      db.prepare(
+        `UPDATE users SET status = 'active', suspended_until = NULL, ban_reason = NULL WHERE id = ?`
+      ).run(user.id);
+    } else {
+      const untilText = user.suspended_until
+        ? ` until ${new Date(user.suspended_until).toISOString().slice(0, 10)}`
+        : '';
+      const reasonText = user.ban_reason ? ` Reason: ${user.ban_reason}` : '';
+      return jsonError(`This account is suspended${untilText}.${reasonText}`, 403);
+    }
+  }
+
+  const effectiveRole = promoteIfConfiguredAdmin(user.id, user.email, user.role);
+
   const ua = req.headers.get('user-agent') ?? '';
   const session = createSession(user.id, ua, rememberMe);
-  db.prepare('UPDATE users SET last_active_at = ? WHERE id = ?').run(Date.now(), user.id);
+  db.prepare('UPDATE users SET last_active_at = ? WHERE id = ?').run(now, user.id);
 
   const res = NextResponse.json({
     user: {
@@ -79,7 +110,9 @@ export async function POST(req: Request) {
       country: user.country,
       nativeLanguage: user.native_language,
       learningLanguage: user.learning_language,
-      avatarUrl: user.avatar_url
+      avatarUrl: user.avatar_url,
+      role: effectiveRole,
+      status: 'active' as const
     }
   });
   attachSessionCookie(res, session.rawToken, session.expiresAt);

@@ -14,6 +14,7 @@ export interface PublicUserRow {
   bio: string;
   interests_json: string;
   avatar_url: string | null;
+  role: 'user' | 'admin';
   created_at: number;
   last_active_at: number;
 }
@@ -32,6 +33,7 @@ export interface PublicUser {
   bio: string;
   interests: string[];
   avatarUrl: string | null;
+  role: 'user' | 'admin';
   createdAt: number;
   lastActiveAt: number;
   isOnline: boolean;
@@ -40,7 +42,7 @@ export interface PublicUser {
 export const PUBLIC_USER_COLS = `
   id, username, display_name, age, gender, country, city,
   native_language, learning_language, looking_for, bio,
-  interests_json, avatar_url, created_at, last_active_at
+  interests_json, avatar_url, role, created_at, last_active_at
 `;
 
 export function safeParseInterests(raw: string): string[] {
@@ -69,6 +71,7 @@ export function toPublicUser(row: PublicUserRow): PublicUser {
     bio: row.bio,
     interests: safeParseInterests(row.interests_json),
     avatarUrl: row.avatar_url,
+    role: row.role === 'admin' ? 'admin' : 'user',
     createdAt: row.created_at,
     lastActiveAt: row.last_active_at,
     isOnline

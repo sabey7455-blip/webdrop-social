@@ -33,6 +33,8 @@ export async function GET(req: Request) {
 
   const conditions: string[] = [
     'id != ?',
+    'is_demo = 0',
+    `status = 'active'`,
     'age >= ?',
     'age <= ?',
     `id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?)`,

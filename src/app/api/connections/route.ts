@@ -14,7 +14,7 @@ export async function GET() {
       `SELECT c.id AS conn_id, c.requester_id, c.recipient_id, c.kind, c.status, c.updated_at,
               u.id, u.username, u.display_name, u.age, u.gender, u.country, u.city,
               u.native_language, u.learning_language, u.looking_for, u.bio,
-              u.interests_json, u.avatar_url, u.created_at, u.last_active_at
+              u.interests_json, u.avatar_url, u.role, u.created_at, u.last_active_at
        FROM connections c
        JOIN users u ON u.id = CASE WHEN c.requester_id = ? THEN c.recipient_id ELSE c.requester_id END
        WHERE c.kind = 'friend' AND (c.requester_id = ? OR c.recipient_id = ?)

@@ -125,3 +125,17 @@ export const userSearchQuerySchema = z.object({
   language: z.string().trim().max(40).optional().default(''),
   lookingFor: z.enum(['', 'language', 'friends', 'culture']).optional().default('')
 });
+
+export const adminUserActionSchema = z.object({
+  action: z.enum(['suspend', 'ban', 'activate']),
+  days: z.union([z.literal(1), z.literal(7), z.literal(30)]).optional(),
+  reason: z.string().transform(sanitizeText).pipe(z.string().max(400)).optional().default('')
+});
+
+export const adminReportUpdateSchema = z.object({
+  status: z.enum(['resolved', 'dismissed', 'open']),
+  adminNote: z.string().transform(sanitizeText).pipe(z.string().max(500)).optional()
+});
+
+export const adminReportStatusFilterSchema = z.enum(['', 'all', 'open', 'resolved', 'dismissed']).default('all');
+
