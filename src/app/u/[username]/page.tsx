@@ -150,7 +150,18 @@ function ProfileInner({ username, refreshMe }: { username: string; refreshMe: ()
   return (
     <div style={{ maxWidth: 860, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
       {/* Profile Hero Card */}
-      <div className="glass-card" style={{ padding: '26px 26px 22px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div className="glass-card" style={{ padding: '26px 26px 22px', display: 'flex', flexDirection: 'column', gap: 18, position: 'relative' }}>
+        {data.isSelf && (
+          <Link
+            href="/settings"
+            aria-label="Settings"
+            title="Settings"
+            className="btn-glass btn-sm"
+            style={{ position: 'absolute', top: 18, right: 18, width: 36, height: 36, padding: 0 }}
+          >
+            <Settings size={17} />
+          </Link>
+        )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center' }}>
           <Avatar src={p.avatarUrl} name={p.displayName} size={96} online={p.isOnline} />
           <div style={{ flex: 1, minWidth: 220 }}>

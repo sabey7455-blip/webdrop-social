@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Camera, KeyRound, Lock, ShieldAlert, Trash2 } from 'lucide-react';
 import { AppShell, ClientUser } from '@/components/AppShell';
@@ -45,11 +46,7 @@ function SettingsInner({ user, refreshMe }: { user: ClientUser; refreshMe: () =>
   const [saving, setSaving] = useState(false);
 
   // Security state
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [secMsg, setSecMsg] = useState('');
-  const [secErr, setSecErr] = useState('');
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [reports, setReports] = useState<ReportRow[]>([]);
 
@@ -133,27 +130,6 @@ function SettingsInner({ user, refreshMe }: { user: ClientUser; refreshMe: () =>
       }
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function changePassword(e: React.FormEvent) {
-    e.preventDefault();
-    setSecMsg('');
-    setSecErr('');
-    const res = await fetch('/api/profile/password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currentPassword, newPassword, confirmPassword })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setSecErr(data.error ?? 'Could not update password.');
-    } else {
-      setSecMsg(`Password updated. Signed out of ${data.revokedOtherSessions ?? 0} other session(s).`);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      await loadSecurityData();
     }
   }
 
@@ -254,15 +230,14 @@ function SettingsInner({ user, refreshMe }: { user: ClientUser; refreshMe: () =>
           <Lock size={13} /> Messages encrypted at rest with per-conversation AES-256-GCM keys
         </div>
 
-        {secErr && <div className="alert-error">{secErr}</div>}
         {secMsg && <div className="alert-success">{secMsg}</div>}
 
-        <form onSubmit={(e) => void changePassword(e)} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
-          <input type="password" className="pill-input" placeholder="Current password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
-          <input type="password" className="pill-input" placeholder="New password (8+)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
-          <input type="password" className="pill-input" placeholder="Confirm new password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
-          <button type="submit" className="btn-ivory">Update Password</button>
-        </form>
+        <div>
+          <Link href="/settings/password" className="btn-glass">
+            <KeyRound size={15} />
+            <span>Change Password</span>
+          </Link>
+        </div>
 
         <div style={{ borderTop: '1px solid var(--glass-border)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

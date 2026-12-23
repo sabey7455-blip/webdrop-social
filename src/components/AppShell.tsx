@@ -6,16 +6,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   Camera,
   Compass,
-  HeartHandshake,
   LogOut,
   MessageCircle,
   QrCode,
-  Settings,
   Shield,
   User as UserIcon
 } from 'lucide-react';
-import { AdminBadge } from './AdminBadge';
-import { Avatar } from './Avatar';
 
 export interface ClientUser {
   id: string;
@@ -93,133 +89,60 @@ export function AppShell({ children }: AppShellProps) {
     );
   }
 
-  const navItems = [
-    { href: '/feed', label: 'Feed', icon: Camera, badge: 0 },
-    { href: '/discover', label: 'Discover', icon: Compass, badge: 0 },
-    { href: '/messages', label: 'Messages', icon: MessageCircle, badge: unreadMessages },
-    { href: '/connections', label: 'Friends', icon: HeartHandshake, badge: pendingRequests },
-    { href: '/qr', label: 'QR Connect', icon: QrCode, badge: 0 },
-    { href: `/u/${user.username}`, label: 'My Profile', icon: UserIcon, badge: 0 },
-    { href: '/settings', label: 'Settings', icon: Settings, badge: 0 },
-    ...(user.role === 'admin' ? [{ href: '/admin', label: 'Admin', icon: Shield, badge: 0 }] : [])
-  ];
-
-  const mobileTabs = [
+  const dockTabs = [
     { href: '/feed', label: 'Feed', icon: Camera, badge: 0 },
     { href: '/discover', label: 'Discover', icon: Compass, badge: 0 },
     { href: '/qr', label: 'QR', icon: QrCode, badge: 0 },
     { href: '/messages', label: 'Chat', icon: MessageCircle, badge: unreadMessages },
-    { href: `/u/${user.username}`, label: 'Profile', icon: UserIcon, badge: pendingRequests }
+    { href: `/u/${user.username}`, label: 'Profile', icon: UserIcon, badge: pendingRequests },
+    ...(user.role === 'admin' ? [{ href: '/admin', label: 'Admin', icon: Shield, badge: 0 }] : [])
   ];
 
   return (
     <div className="app-shell">
-      {/* Desktop Left Glass Rail */}
-      <aside className="sidebar-nav glass-card">
-        <Link href="/feed" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '4px 8px 20px' }}>
+      {/* Slim iOS-style Top Bar */}
+      <header className="ios-topbar glass-card">
+        <Link href="/feed" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/webdrop-logo.png"
             alt="Webdrop logo"
-            style={{ width: 38, height: 38, borderRadius: 12, border: '1px solid rgba(246,226,205,0.34)' }}
+            style={{ width: 30, height: 30, borderRadius: 9, border: '1px solid rgba(246,226,205,0.34)' }}
           />
-          <div>
-            <div className="font-display" style={{ fontSize: '1.6rem', lineHeight: 1, fontWeight: 600 }}>Webdrop</div>
-            <div style={{ fontSize: '0.68rem', color: 'var(--ivory-faint)', letterSpacing: '0.12em', textTransform: 'uppercase', marginTop: 2 }}>
-              Global Social
-            </div>
-          </div>
+          <span className="font-display" style={{ fontSize: '1.35rem', fontWeight: 600, lineHeight: 1 }}>
+            Webdrop
+          </span>
         </Link>
-
-        <nav style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href + '/'));
-            return (
-              <Link key={item.href} href={item.href} className={`nav-link${active ? ' active' : ''}`}>
-                <Icon size={18} strokeWidth={1.85} />
-                <span>{item.label}</span>
-                {item.badge > 0 && <span className="nav-badge">{item.badge}</span>}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div
-          style={{
-            borderTop: '1px solid var(--glass-border)',
-            paddingTop: 14,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10
-          }}
+        <button
+          type="button"
+          onClick={handleLogout}
+          title="Log out"
+          aria-label="Log out"
+          className="btn-glass btn-sm"
+          style={{ width: 34, height: 34, padding: 0 }}
         >
-          <Avatar src={user.avatarUrl} name={user.displayName} size={38} />
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-              <span style={{ fontSize: '0.84rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {user.displayName}
-              </span>
-              {user.role === 'admin' && <AdminBadge />}
-            </div>
-            <div style={{ fontSize: '0.73rem', color: 'var(--ivory-faint)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              @{user.username}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            title="Log out"
-            className="btn-glass"
-            style={{ width: 34, height: 34, padding: 0 }}
-            aria-label="Log out"
-          >
-            <LogOut size={15} />
-          </button>
-        </div>
-      </aside>
-
-      {/* Mobile Top Bar */}
-      <header className="mobile-topbar glass-card">
-        <Link href="/feed" style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/webdrop-logo.png" alt="Webdrop" style={{ width: 30, height: 30, borderRadius: 9 }} />
-          <span className="font-display" style={{ fontSize: '1.35rem', fontWeight: 600 }}>Webdrop</span>
-        </Link>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          {user.role === 'admin' && (
-            <Link href="/admin" className="btn-glass btn-sm" style={{ padding: '0 10px', color: '#f3cf95', borderColor: 'rgba(242,206,152,0.45)' }} aria-label="Admin panel">
-              <Shield size={16} />
-            </Link>
-          )}
-          <Link href="/connections" className="btn-glass btn-sm" style={{ padding: '0 10px', position: 'relative' }} aria-label="Connections">
-            <HeartHandshake size={16} />
-            {pendingRequests > 0 && (
-              <span className="nav-badge" style={{ position: 'absolute', top: -4, right: -4, minWidth: 17, height: 17, fontSize: '0.62rem' }}>
-                {pendingRequests}
-              </span>
-            )}
-          </Link>
-          <Link href="/settings" className="btn-glass btn-sm" style={{ padding: '0 10px' }} aria-label="Settings">
-            <Settings size={16} />
-          </Link>
-        </div>
+          <LogOut size={15} />
+        </button>
       </header>
 
       {/* Page Body */}
       <main className="main-content">{children({ user, refreshMe })}</main>
 
-      {/* Mobile Bottom Tab Bar */}
-      <nav className="mobile-bottomnav glass-modal" aria-label="Primary navigation">
-        {mobileTabs.map((tab) => {
+      {/* Floating Bottom Glass Navigation Dock */}
+      <nav
+        className="ios-dock glass-modal"
+        aria-label="Primary navigation"
+        style={{ gridTemplateColumns: `repeat(${dockTabs.length}, minmax(0, 1fr))` }}
+      >
+        {dockTabs.map((tab) => {
           const Icon = tab.icon;
-          const active = pathname === tab.href || pathname.startsWith(tab.href + '/');
+          const active = pathname === tab.href || (tab.href !== '/' && pathname.startsWith(tab.href + '/'));
           return (
-            <Link key={tab.href} href={tab.href} className={`mobile-tab${active ? ' active' : ''}`}>
-              <Icon size={19} strokeWidth={1.8} />
+            <Link key={tab.href} href={tab.href} className={`ios-tab${active ? ' active' : ''}`}>
+              <Icon size={19} strokeWidth={1.85} />
               <span>{tab.label}</span>
               {tab.badge > 0 && (
-                <span className="nav-badge" style={{ position: 'absolute', top: 2, right: '18%', minWidth: 16, height: 16, fontSize: '0.6rem', padding: '0 4px' }}>
+                <span className="nav-badge ios-tab-badge">
                   {tab.badge}
                 </span>
               )}

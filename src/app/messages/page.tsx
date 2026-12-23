@@ -45,6 +45,14 @@ interface ChatMessage {
   readAt: number | null;
 }
 
+interface ContextMenuState {
+  type: 'conv' | 'msg';
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+}
+
 function formatTime(ms: number) {
   return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
@@ -64,10 +72,49 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
   const [liveConnected, setLiveConnected] = useState(false);
   const [error, setError] = useState('');
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressFiredRef = useRef(false);
 
   const activeConv = convs.find((c) => c.id === activeId) ?? null;
+
+  function clearLongPress() {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }
+
+  function startLongPress(
+    e: React.PointerEvent,
+    type: 'conv' | 'msg',
+    id: string,
+    label: string
+  ) {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    longPressFiredRef.current = false;
+    const x = e.clientX;
+    const y = e.clientY;
+    clearLongPress();
+    longPressTimerRef.current = setTimeout(() => {
+      longPressFiredRef.current = true;
+      setContextMenu({ type, id, label, x, y });
+    }, 500);
+  }
+
+  function handleContextMenu(
+    e: React.MouseEvent,
+    type: 'conv' | 'msg',
+    id: string,
+    label: string
+  ) {
+    e.preventDefault();
+    clearLongPress();
+    setContextMenu({ type, id, label, x: e.clientX, y: e.clientY });
+  }
 
   async function loadConversations() {
     const res = await fetch('/api/conversations', { cache: 'no-store' });
@@ -88,6 +135,7 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
 
   useEffect(() => {
     void loadConversations();
+    return () => clearLongPress();
   }, []);
 
   useEffect(() => {
@@ -101,7 +149,6 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
     }
     void loadMessages(activeId).then(() => void refreshMe());
 
-    // Instant real-time updates via Server-Sent Events (SSE)
     const es = new EventSource(`/api/conversations/${activeId}/stream`);
     es.onopen = () => setLiveConnected(true);
     es.onerror = () => setLiveConnected(false);
@@ -123,7 +170,6 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
       }
     };
 
-    // Light background sync for conversation list / fallback if SSE drops
     const fallback = setInterval(() => {
       if (document.visibilityState === 'visible') {
         void loadConversations();
@@ -163,7 +209,6 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
     setSending(true);
     setError('');
 
-    // Optimistic message bubble for instant Instagram-like response
     const tempId = `temp-${Date.now()}`;
     const optimisticMsg: ChatMessage = {
       id: tempId,
@@ -232,59 +277,78 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
   }
 
   async function deleteConversation(convId: string) {
-    if (!confirm('Delete this entire conversation and its photos?')) return;
     const res = await fetch(`/api/conversations/${convId}`, { method: 'DELETE' });
     if (res.ok) {
-      setActiveId(null);
-      setMessages([]);
+      if (activeId === convId) {
+        setActiveId(null);
+        setMessages([]);
+      }
       await loadConversations();
       await refreshMe();
     }
   }
 
-  return (
-    <div className={`chat-shell${activeId ? ' thread-open' : ''}`}>
-      {/* Left Conversation List */}
-      <aside className="chat-list-pane glass-card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <div style={{ padding: '16px 18px', borderBottom: '1px solid var(--glass-border)' }}>
-          <h1 className="font-display" style={{ fontSize: '1.75rem', margin: 0, fontWeight: 600 }}>Messages</h1>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: '0.73rem', color: 'var(--success)' }}>
-            <Lock size={12} />
-            <span>AES-256-GCM encrypted</span>
-          </div>
-        </div>
+  async function confirmContextDelete() {
+    if (!contextMenu) return;
+    const target = contextMenu;
+    setContextMenu(null);
+    if (target.type === 'conv') {
+      await deleteConversation(target.id);
+    } else {
+      await deleteMessage(target.id);
+    }
+  }
 
-        <div className="chat-scroll" style={{ flex: 1, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {convs.length === 0 ? (
-            <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--ivory-faint)', fontSize: '0.84rem' }}>
-              No chats yet. Start one from{' '}
-              <Link href="/discover" style={{ color: 'var(--champagne)', textDecoration: 'underline' }}>Discover</Link>.
-            </div>
-          ) : (
-            convs.map((c) => {
-              const selected = c.id === activeId;
-              return (
+  return (
+    <div className="chat-shell">
+      {!activeId ? (
+        /* Full-width Conversation List */
+        <section className="glass-card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1 }}>
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--glass-border)' }}>
+            <h1 className="font-display" style={{ fontSize: '1.8rem', margin: 0, fontWeight: 600 }}>Messages</h1>
+          </div>
+
+          <div className="chat-scroll" style={{ flex: 1, padding: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {convs.length === 0 ? (
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '48px 16px', textAlign: 'center', color: 'var(--ivory-faint)', fontSize: '0.92rem' }}>
+                No chats yet
+              </div>
+            ) : (
+              convs.map((c) => (
                 <button
                   key={c.id}
                   type="button"
-                  onClick={() => setActiveId(c.id)}
+                  onPointerDown={(e) => startLongPress(e, 'conv', c.id, `chat with ${c.otherUser.displayName}`)}
+                  onPointerUp={clearLongPress}
+                  onPointerMove={clearLongPress}
+                  onPointerLeave={clearLongPress}
+                  onContextMenu={(e) => handleContextMenu(e, 'conv', c.id, `chat with ${c.otherUser.displayName}`)}
+                  onClick={() => {
+                    if (longPressFiredRef.current) {
+                      longPressFiredRef.current = false;
+                      return;
+                    }
+                    setActiveId(c.id);
+                  }}
                   style={{
                     width: '100%',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 11,
-                    padding: '10px 12px',
+                    gap: 12,
+                    padding: '12px 14px',
                     borderRadius: 16,
                     textAlign: 'left',
                     cursor: 'pointer',
-                    border: selected ? '1px solid rgba(246,226,205,0.34)' : '1px solid transparent',
-                    background: selected ? 'rgba(246,226,205,0.14)' : 'transparent'
+                    border: '1px solid transparent',
+                    background: 'rgba(246,226,205,0.04)',
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none'
                   }}
                 >
-                  <Avatar src={c.otherUser.avatarUrl} name={c.otherUser.displayName} size={42} online={c.otherUser.isOnline} />
+                  <Avatar src={c.otherUser.avatarUrl} name={c.otherUser.displayName} size={46} online={c.otherUser.isOnline} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, fontWeight: 600, fontSize: '0.88rem' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, fontWeight: 600, fontSize: '0.92rem' }}>
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {c.otherUser.displayName} {getCountryFlag(c.otherUser.country)}
                         </span>
@@ -292,41 +356,31 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
                       </span>
                       {c.unreadCount > 0 && <span className="nav-badge">{c.unreadCount}</span>}
                     </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--ivory-faint)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 2 }}>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--ivory-faint)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 2 }}>
                       {c.lastSenderIsMe ? 'You: ' : ''}{c.preview}
                     </div>
                   </div>
                 </button>
-              );
-            })
-          )}
-        </div>
-      </aside>
-
-      {/* Active Chat Thread */}
-      <section className="chat-thread-pane glass-card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        {!activeConv ? (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24, color: 'var(--ivory-faint)' }}>
-            <Lock size={28} style={{ color: 'var(--champagne)' }} />
-            <div className="font-display" style={{ fontSize: '1.5rem', color: 'var(--ivory)' }}>Select a conversation</div>
-            <div style={{ fontSize: '0.84rem', textAlign: 'center', maxWidth: 320 }}>
-              Every message is encrypted at rest with a unique per-conversation AES-256-GCM key.
-            </div>
+              ))
+            )}
           </div>
-        ) : (
-          <>
-            {/* Header */}
-            <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--glass-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                <button
-                  type="button"
-                  className="btn-glass btn-sm"
-                  style={{ padding: '0 9px' }}
-                  onClick={() => setActiveId(null)}
-                  aria-label="Back to conversations"
-                >
-                  <ArrowLeft size={15} />
-                </button>
+        </section>
+      ) : (
+        /* Full-width 1-on-1 Chat Thread */
+        <section className="glass-card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1 }}>
+          {/* Header */}
+          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--glass-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <button
+                type="button"
+                className="btn-glass btn-sm"
+                style={{ padding: '0 9px' }}
+                onClick={() => setActiveId(null)}
+                aria-label="Back to conversations"
+              >
+                <ArrowLeft size={15} />
+              </button>
+              {activeConv && (
                 <Link href={`/u/${activeConv.otherUser.username}`} style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                   <Avatar src={activeConv.otherUser.avatarUrl} name={activeConv.otherUser.displayName} size={38} online={activeConv.otherUser.isOnline} />
                   <div style={{ minWidth: 0 }}>
@@ -337,11 +391,13 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
                     <div style={{ fontSize: '0.73rem', color: 'var(--ivory-faint)' }}>@{activeConv.otherUser.username}</div>
                   </div>
                 </Link>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span className="chip chip-secure">
-                  <Lock size={11} /> {liveConnected ? 'Live · Encrypted' : 'Encrypted'}
-                </span>
+              )}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="chip chip-secure">
+                <Lock size={11} /> {liveConnected ? 'Live' : 'Encrypted'}
+              </span>
+              {activeConv && (
                 <button
                   type="button"
                   className="btn-glass btn-sm"
@@ -351,142 +407,188 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
                 >
                   <Trash2 size={14} />
                 </button>
-              </div>
-            </div>
-
-            {/* Messages area */}
-            <div className="chat-scroll" style={{ flex: 1, padding: '16px 16px 10px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {messages.map((m) => (
-                <div
-                  key={m.id}
-                  className="fade-in"
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: m.isMe ? 'flex-end' : 'flex-start',
-                    gap: 3,
-                    opacity: m.id.startsWith('temp-') ? 0.68 : 1,
-                    transition: 'opacity 180ms ease'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, maxWidth: '78%' }}>
-                    {m.isMe && !m.id.startsWith('temp-') && (
-                      <button
-                        type="button"
-                        onClick={() => void deleteMessage(m.id)}
-                        title="Delete message"
-                        style={{ background: 'none', border: 'none', color: 'var(--ivory-faint)', cursor: 'pointer', padding: 4 }}
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    )}
-                    <div className={m.isMe ? 'msg-bubble-me' : 'msg-bubble-them'} style={{ padding: m.imageUrl ? '6px' : '10px 14px', wordBreak: 'break-word' }}>
-                      {m.imageUrl && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={m.imageUrl}
-                          alt="Chat photo"
-                          onClick={() => setLightboxUrl(m.imageUrl)}
-                          style={{
-                            maxWidth: 240,
-                            maxHeight: 240,
-                            width: '100%',
-                            borderRadius: 12,
-                            display: 'block',
-                            cursor: 'zoom-in',
-                            marginBottom: m.text ? 6 : 0
-                          }}
-                        />
-                      )}
-                      {m.text && <div style={{ fontSize: '0.9rem', lineHeight: 1.45, padding: m.imageUrl ? '2px 8px 4px' : 0 }}>{m.text}</div>}
-                    </div>
-                  </div>
-                  <span style={{ fontSize: '0.68rem', color: 'var(--ivory-faint)', padding: '0 6px' }}>
-                    {formatTime(m.createdAt)}
-                  </span>
-                </div>
-              ))}
-              <div ref={bottomRef} />
-            </div>
-
-            {/* Composer */}
-            <div style={{ padding: '10px 14px 14px', borderTop: '1px solid var(--glass-border)', position: 'relative' }}>
-              {error && <div className="alert-error" style={{ marginBottom: 8 }}>{error}</div>}
-
-              {chatPreview && (
-                <div style={{ marginBottom: 8, position: 'relative', display: 'inline-block' }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={chatPreview} alt="Upload preview" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 12, border: '1px solid var(--glass-border)' }} />
-                  <button
-                    type="button"
-                    onClick={() => { setChatFile(null); setChatPreview(null); }}
-                    className="btn-danger"
-                    style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, padding: 0 }}
-                  >
-                    <X size={12} />
-                  </button>
-                </div>
               )}
+            </div>
+          </div>
 
-              {emojiOpen && (
+          {/* Messages area */}
+          <div className="chat-scroll" style={{ flex: 1, padding: '16px 16px 10px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {messages.map((m) => (
+              <div
+                key={m.id}
+                className="fade-in"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: m.isMe ? 'flex-end' : 'flex-start',
+                  gap: 3,
+                  opacity: m.id.startsWith('temp-') ? 0.68 : 1,
+                  transition: 'opacity 180ms ease'
+                }}
+              >
                 <div
-                  className="glass-modal"
+                  className={m.isMe ? 'msg-bubble-me' : 'msg-bubble-them'}
+                  onPointerDown={
+                    m.isMe && !m.id.startsWith('temp-')
+                      ? (e) => startLongPress(e, 'msg', m.id, 'message')
+                      : undefined
+                  }
+                  onPointerUp={m.isMe ? clearLongPress : undefined}
+                  onPointerMove={m.isMe ? clearLongPress : undefined}
+                  onPointerLeave={m.isMe ? clearLongPress : undefined}
+                  onContextMenu={
+                    m.isMe && !m.id.startsWith('temp-')
+                      ? (e) => handleContextMenu(e, 'msg', m.id, 'message')
+                      : undefined
+                  }
                   style={{
-                    position: 'absolute',
-                    bottom: 70,
-                    left: 14,
-                    padding: 10,
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(8, 1fr)',
-                    gap: 4,
-                    zIndex: 20
+                    maxWidth: '78%',
+                    padding: m.imageUrl ? '6px' : '10px 14px',
+                    wordBreak: 'break-word',
+                    userSelect: m.isMe ? 'none' : 'text',
+                    WebkitUserSelect: m.isMe ? 'none' : 'text'
                   }}
                 >
-                  {QUICK_EMOJIS.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      onClick={() => setText((prev) => prev + em)}
+                  {m.imageUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={m.imageUrl}
+                      alt="Chat photo"
+                      onClick={() => setLightboxUrl(m.imageUrl)}
                       style={{
-                        background: 'none',
-                        border: 'none',
-                        fontSize: '1.25rem',
-                        cursor: 'pointer',
-                        padding: 4,
-                        borderRadius: 8
+                        maxWidth: 240,
+                        maxHeight: 240,
+                        width: '100%',
+                        borderRadius: 12,
+                        display: 'block',
+                        cursor: 'zoom-in',
+                        marginBottom: m.text ? 6 : 0
                       }}
-                    >
-                      {em}
-                    </button>
-                  ))}
+                    />
+                  )}
+                  {m.text && <div style={{ fontSize: '0.9rem', lineHeight: 1.45, padding: m.imageUrl ? '2px 8px 4px' : 0 }}>{m.text}</div>}
                 </div>
-              )}
+                <span style={{ fontSize: '0.68rem', color: 'var(--ivory-faint)', padding: '0 6px' }}>
+                  {formatTime(m.createdAt)}
+                </span>
+              </div>
+            ))}
+            <div ref={bottomRef} />
+          </div>
 
-              <form onSubmit={(e) => void sendMessage(e)} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={onPickChatImage} />
-                <button type="button" className="btn-glass" style={{ width: 42, height: 42, padding: 0 }} onClick={() => setEmojiOpen((v) => !v)} title="Emojis">
-                  <Smile size={18} />
+          {/* Composer */}
+          <div style={{ padding: '10px 14px 14px', borderTop: '1px solid var(--glass-border)', position: 'relative' }}>
+            {error && <div className="alert-error" style={{ marginBottom: 8 }}>{error}</div>}
+
+            {chatPreview && (
+              <div style={{ marginBottom: 8, position: 'relative', display: 'inline-block' }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={chatPreview} alt="Upload preview" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 12, border: '1px solid var(--glass-border)' }} />
+                <button
+                  type="button"
+                  onClick={() => { setChatFile(null); setChatPreview(null); }}
+                  className="btn-danger"
+                  style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, padding: 0 }}
+                >
+                  <X size={12} />
                 </button>
-                <button type="button" className="btn-glass" style={{ width: 42, height: 42, padding: 0 }} onClick={() => fileRef.current?.click()} title="Send photo">
-                  <ImagePlus size={18} />
-                </button>
-                <input
-                  type="text"
-                  className="pill-input"
-                  style={{ height: 42 }}
-                  placeholder="Write an encrypted message…"
-                  value={text}
-                  maxLength={2000}
-                  onChange={(e) => setText(e.target.value)}
-                />
-                <button type="submit" className="btn-ivory" style={{ height: 42, padding: '0 16px' }} disabled={sending || (!text.trim() && !chatFile)}>
-                  <Send size={16} />
-                </button>
-              </form>
+              </div>
+            )}
+
+            {emojiOpen && (
+              <div
+                className="glass-modal"
+                style={{
+                  position: 'absolute',
+                  bottom: 70,
+                  left: 14,
+                  padding: 10,
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(8, 1fr)',
+                  gap: 4,
+                  zIndex: 20
+                }}
+              >
+                {QUICK_EMOJIS.map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => setText((prev) => prev + em)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      fontSize: '1.25rem',
+                      cursor: 'pointer',
+                      padding: 4,
+                      borderRadius: 8
+                    }}
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <form onSubmit={(e) => void sendMessage(e)} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={onPickChatImage} />
+              <button type="button" className="btn-glass" style={{ width: 42, height: 42, padding: 0 }} onClick={() => setEmojiOpen((v) => !v)} title="Emojis">
+                <Smile size={18} />
+              </button>
+              <button type="button" className="btn-glass" style={{ width: 42, height: 42, padding: 0 }} onClick={() => fileRef.current?.click()} title="Send photo">
+                <ImagePlus size={18} />
+              </button>
+              <input
+                type="text"
+                className="pill-input"
+                style={{ height: 42 }}
+                placeholder="Write a message…"
+                value={text}
+                maxLength={2000}
+                onChange={(e) => setText(e.target.value)}
+              />
+              <button type="submit" className="btn-ivory" style={{ height: 42, padding: '0 16px' }} disabled={sending || (!text.trim() && !chatFile)}>
+                <Send size={16} />
+              </button>
+            </form>
+          </div>
+        </section>
+      )}
+
+      {/* Long-press / Right-click Delete Action Popover */}
+      {contextMenu && (
+        <div
+          className="modal-overlay"
+          style={{ background: 'rgba(12, 2, 5, 0.35)', backdropFilter: 'blur(2px)' }}
+          onClick={() => setContextMenu(null)}
+        >
+          <div
+            className="glass-modal"
+            style={{ padding: 14, minWidth: 200, display: 'flex', flexDirection: 'column', gap: 8 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ fontSize: '0.78rem', color: 'var(--ivory-faint)', padding: '0 6px' }}>
+              Delete {contextMenu.label}?
             </div>
-          </>
-        )}
-      </section>
+            <button
+              type="button"
+              className="btn-danger"
+              style={{ width: '100%' }}
+              onClick={() => void confirmContextDelete()}
+            >
+              <Trash2 size={14} />
+              <span>Delete</span>
+            </button>
+            <button
+              type="button"
+              className="btn-glass btn-sm"
+              style={{ width: '100%' }}
+              onClick={() => setContextMenu(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Lightbox */}
       {lightboxUrl && (
