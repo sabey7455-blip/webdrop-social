@@ -3,6 +3,7 @@ import { getDb } from '@/lib/db';
 import { requireApiAuth } from '@/lib/auth';
 import { decryptMessageText, encryptMessageText, generateId } from '@/lib/crypto';
 import { isBlockedBetween } from '@/lib/social';
+import { emitChatEvent } from '@/lib/realtime';
 import { isUuid, sendMessageSchema } from '@/lib/validation';
 import {
   checkRateLimit,
@@ -126,16 +127,26 @@ export async function POST(
   });
   tx();
 
+  const messagePayload = {
+    id: msgId,
+    senderId: user.id,
+    text,
+    imageUrl,
+    createdAt: now,
+    readAt: null
+  };
+
+  emitChatEvent({
+    type: 'message:new',
+    conversationId: id,
+    message: messagePayload
+  });
+
   return NextResponse.json(
     {
       message: {
-        id: msgId,
-        senderId: user.id,
-        isMe: true,
-        text,
-        imageUrl,
-        createdAt: now,
-        readAt: null
+        ...messagePayload,
+        isMe: true
       }
     },
     { status: 201 }

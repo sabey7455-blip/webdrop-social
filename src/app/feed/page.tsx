@@ -16,6 +16,7 @@ import { AppShell } from '@/components/AppShell';
 import { Avatar } from '@/components/Avatar';
 import { ReportModal } from '@/components/ReportModal';
 import { FILTER_CSS_MAP, getCountryFlag, PHOTO_FILTERS } from '@/lib/constants';
+import { compressImage } from '@/lib/imageCompress';
 
 interface PostItem {
   id: string;
@@ -78,6 +79,7 @@ function FeedInner() {
   const [commentsByPost, setCommentsByPost] = useState<Record<string, CommentItem[]>>({});
   const [commentDraft, setCommentDraft] = useState('');
   const [reportTarget, setReportTarget] = useState<{ id: string; label: string } | null>(null);
+  const [burstPostId, setBurstPostId] = useState<string | null>(null);
 
   async function loadPosts() {
     try {
@@ -96,8 +98,8 @@ function FeedInner() {
   function onPickFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
-    if (f.size > 5 * 1024 * 1024) {
-      setPostError('Image must be smaller than 5 MB.');
+    if (f.size > 10 * 1024 * 1024) {
+      setPostError('Image must be smaller than 10 MB.');
       return;
     }
     setPostError('');
@@ -114,9 +116,10 @@ function FeedInner() {
     setPosting(true);
     setPostError('');
     try {
+      const compressed = await compressImage(uploadedFile, { maxDim: 1280, quality: 0.82 });
       const fd = new FormData();
       fd.append('scope', 'post');
-      fd.append('file', uploadedFile);
+      fd.append('file', compressed);
       const upRes = await fetch('/api/uploads', { method: 'POST', body: fd });
       const upData = await upRes.json();
       if (!upRes.ok) {
@@ -148,13 +151,36 @@ function FeedInner() {
     }
   }
 
-  async function toggleLike(postId: string) {
-    const res = await fetch(`/api/posts/${postId}/like`, { method: 'POST' });
-    if (!res.ok) return;
-    const data = await res.json();
+  async function toggleLike(postId: string, fromDoubleTap = false) {
+    const current = posts.find((p) => p.id === postId);
+    if (!current) return;
+
+    if (fromDoubleTap) {
+      setBurstPostId(postId);
+      setTimeout(() => setBurstPostId((prev) => (prev === postId ? null : prev)), 700);
+      if (current.likedByMe) return;
+    }
+
+    // Optimistic update for instant feel
+    const nextLiked = !current.likedByMe;
+    const nextCount = Math.max(0, current.likeCount + (nextLiked ? 1 : -1));
     setPosts((prev) =>
-      prev.map((p) => (p.id === postId ? { ...p, likedByMe: data.liked, likeCount: data.likeCount } : p))
+      prev.map((p) => (p.id === postId ? { ...p, likedByMe: nextLiked, likeCount: nextCount } : p))
     );
+
+    try {
+      const res = await fetch(`/api/posts/${postId}/like`, { method: 'POST' });
+      if (!res.ok) throw new Error('like failed');
+      const data = await res.json();
+      setPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, likedByMe: data.liked, likeCount: data.likeCount } : p))
+      );
+    } catch {
+      // Revert on failure
+      setPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, likedByMe: current.likedByMe, likeCount: current.likeCount } : p))
+      );
+    }
   }
 
   async function deletePost(postId: string) {
@@ -310,8 +336,20 @@ function FeedInner() {
 
       {/* Feed list */}
       {loading ? (
-        <div className="glass-panel" style={{ padding: 36, textAlign: 'center', color: 'var(--ivory-muted)' }}>
-          Loading stories…
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {[0, 1].map((i) => (
+            <div key={i} className="glass-card" style={{ overflow: 'hidden', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div className="skeleton" style={{ width: 40, height: 40, borderRadius: '9999px' }} />
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div className="skeleton" style={{ width: '40%', height: 13 }} />
+                  <div className="skeleton" style={{ width: '26%', height: 10 }} />
+                </div>
+              </div>
+              <div className="skeleton" style={{ aspectRatio: '1 / 1', width: '100%', borderRadius: 16 }} />
+              <div className="skeleton" style={{ width: '65%', height: 13 }} />
+            </div>
+          ))}
         </div>
       ) : posts.length === 0 ? (
         <div className="glass-panel" style={{ padding: 40, textAlign: 'center', color: 'var(--ivory-muted)' }}>
@@ -319,7 +357,7 @@ function FeedInner() {
         </div>
       ) : (
         posts.map((post) => (
-          <article key={post.id} className="glass-card" style={{ overflow: 'hidden' }}>
+          <article key={post.id} className="glass-card fade-in" style={{ overflow: 'hidden' }}>
             {/* Author header */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px' }}>
               <Link href={`/u/${post.author.username}`} style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
@@ -362,20 +400,25 @@ function FeedInner() {
             </div>
 
             {/* Square classic photo */}
-            <div style={{ aspectRatio: '1 / 1', background: '#160308', overflow: 'hidden' }}>
+            <div style={{ aspectRatio: '1 / 1', background: '#160308', overflow: 'hidden', position: 'relative' }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={post.imageUrl}
                 alt={post.caption || `Photo by ${post.author.displayName}`}
-                onDoubleClick={() => void toggleLike(post.id)}
+                onDoubleClick={() => void toggleLike(post.id, true)}
+                loading="lazy"
                 style={{
                   width: '100%',
                   height: '100%',
                   objectFit: 'cover',
                   display: 'block',
-                  filter: FILTER_CSS_MAP.get(post.filter) ?? 'none'
+                  filter: FILTER_CSS_MAP.get(post.filter) ?? 'none',
+                  cursor: 'pointer'
                 }}
               />
+              {burstPostId === post.id && (
+                <Heart size={84} fill="#ff8fa3" className="heart-burst" />
+              )}
             </div>
 
             {/* Actions & caption */}
@@ -390,7 +433,12 @@ function FeedInner() {
                     borderColor: post.likedByMe ? 'rgba(255,143,163,0.45)' : 'var(--glass-border)'
                   }}
                 >
-                  <Heart size={15} fill={post.likedByMe ? '#ff8fa3' : 'none'} />
+                  <Heart
+                    key={post.likedByMe ? 'liked' : 'unliked'}
+                    size={15}
+                    fill={post.likedByMe ? '#ff8fa3' : 'none'}
+                    className={post.likedByMe ? 'heart-pop' : ''}
+                  />
                   <span>{post.likeCount}</span>
                 </button>
                 <button type="button" onClick={() => void toggleComments(post.id)} className="btn-glass btn-sm">

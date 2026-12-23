@@ -200,8 +200,24 @@ function DiscoverInner() {
       </div>
 
       {loading ? (
-        <div className="glass-panel" style={{ padding: 40, textAlign: 'center', color: 'var(--ivory-muted)' }}>
-          Searching profiles…
+        <div className="discover-grid">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="glass-panel" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div className="skeleton" style={{ width: 52, height: 52, borderRadius: '9999px' }} />
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div className="skeleton" style={{ width: '65%', height: 14 }} />
+                  <div className="skeleton" style={{ width: '42%', height: 11 }} />
+                </div>
+              </div>
+              <div className="skeleton" style={{ width: '80%', height: 22, borderRadius: 999 }} />
+              <div className="skeleton" style={{ width: '100%', height: 36 }} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div className="skeleton" style={{ height: 34, borderRadius: 999 }} />
+                <div className="skeleton" style={{ height: 34, borderRadius: 999 }} />
+              </div>
+            </div>
+          ))}
         </div>
       ) : users.length === 0 ? (
         <div className="glass-panel" style={{ padding: 40, textAlign: 'center', color: 'var(--ivory-muted)' }}>
@@ -210,7 +226,7 @@ function DiscoverInner() {
       ) : (
         <div className="discover-grid">
           {users.map((u) => (
-            <article key={u.id} className="glass-panel" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <article key={u.id} className="glass-panel fade-in" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Link href={`/u/${u.username}`} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <Avatar src={u.avatarUrl} name={u.displayName} size={52} online={u.isOnline} />
                 <div style={{ minWidth: 0 }}>

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
 import { requireApiAuth } from '@/lib/auth';
 import { deleteStoredFile } from '@/lib/media';
+import { emitChatEvent } from '@/lib/realtime';
 import { isUuid } from '@/lib/validation';
 import { csrfErrorResponse, jsonError, verifySameOrigin } from '@/lib/rateLimit';
 
@@ -18,8 +19,8 @@ export async function DELETE(
 
   const db = getDb();
   const msg = db
-    .prepare('SELECT id, sender_id, media_id FROM messages WHERE id = ?')
-    .get(id) as { id: string; sender_id: string; media_id: string | null } | undefined;
+    .prepare('SELECT id, conversation_id, sender_id, media_id FROM messages WHERE id = ?')
+    .get(id) as { id: string; conversation_id: string; sender_id: string; media_id: string | null } | undefined;
 
   if (!msg) return jsonError('Message not found', 404);
   if (msg.sender_id !== user.id) return jsonError('You can only delete your own messages.', 403);
@@ -39,5 +40,6 @@ export async function DELETE(
   tx();
 
   if (storedName) deleteStoredFile(storedName);
+  emitChatEvent({ type: 'message:delete', conversationId: msg.conversation_id, messageId: id });
   return NextResponse.json({ ok: true });
 }

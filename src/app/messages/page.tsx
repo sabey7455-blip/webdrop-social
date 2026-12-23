@@ -15,6 +15,7 @@ import {
 import { AppShell } from '@/components/AppShell';
 import { Avatar } from '@/components/Avatar';
 import { getCountryFlag, QUICK_EMOJIS } from '@/lib/constants';
+import { compressImage } from '@/lib/imageCompress';
 
 interface ConversationItem {
   id: string;
@@ -58,6 +59,7 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
   const [chatFile, setChatFile] = useState<File | null>(null);
   const [chatPreview, setChatPreview] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [liveConnected, setLiveConnected] = useState(false);
   const [error, setError] = useState('');
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -91,15 +93,46 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
   }, [initialConvId]);
 
   useEffect(() => {
-    if (!activeId) return;
+    if (!activeId) {
+      setLiveConnected(false);
+      return;
+    }
     void loadMessages(activeId).then(() => void refreshMe());
-    const poll = setInterval(() => {
+
+    // Instant real-time updates via Server-Sent Events (SSE)
+    const es = new EventSource(`/api/conversations/${activeId}/stream`);
+    es.onopen = () => setLiveConnected(true);
+    es.onerror = () => setLiveConnected(false);
+    es.onmessage = (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (data.type === 'message:new' && data.message) {
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === data.message.id)) return prev;
+            return [...prev, data.message];
+          });
+          void loadConversations();
+        } else if (data.type === 'message:delete' && data.messageId) {
+          setMessages((prev) => prev.filter((m) => m.id !== data.messageId));
+          void loadConversations();
+        }
+      } catch {
+        // Ignore malformed ping frames
+      }
+    };
+
+    // Light background sync for conversation list / fallback if SSE drops
+    const fallback = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        void loadMessages(activeId);
         void loadConversations();
       }
-    }, 3000);
-    return () => clearInterval(poll);
+    }, 20_000);
+
+    return () => {
+      es.close();
+      setLiveConnected(false);
+      clearInterval(fallback);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
 
@@ -110,8 +143,8 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
   function onPickChatImage(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
-    if (f.size > 5 * 1024 * 1024) {
-      setError('Chat image must be smaller than 5 MB.');
+    if (f.size > 10 * 1024 * 1024) {
+      setError('Chat image must be smaller than 10 MB.');
       return;
     }
     setChatFile(f);
@@ -120,19 +153,43 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault();
-    if (!activeId || (!text.trim() && !chatFile)) return;
+    const draftText = text.trim();
+    const draftFile = chatFile;
+    const draftPreview = chatPreview;
+    if (!activeId || (!draftText && !draftFile)) return;
+
     setSending(true);
     setError('');
+
+    // Optimistic message bubble for instant Instagram-like response
+    const tempId = `temp-${Date.now()}`;
+    const optimisticMsg: ChatMessage = {
+      id: tempId,
+      senderId: 'me',
+      isMe: true,
+      text: draftText,
+      imageUrl: draftPreview,
+      createdAt: Date.now(),
+      readAt: null
+    };
+    setMessages((prev) => [...prev, optimisticMsg]);
+    setText('');
+    setChatFile(null);
+    setChatPreview(null);
+    setEmojiOpen(false);
+
     try {
       let mediaId: string | null = null;
-      if (chatFile) {
+      if (draftFile) {
+        const compressed = await compressImage(draftFile, { maxDim: 1280, quality: 0.82 });
         const fd = new FormData();
         fd.append('scope', 'chat');
         fd.append('conversationId', activeId);
-        fd.append('file', chatFile);
+        fd.append('file', compressed);
         const upRes = await fetch('/api/uploads', { method: 'POST', body: fd });
         const upData = await upRes.json();
         if (!upRes.ok) {
+          setMessages((prev) => prev.filter((m) => m.id !== tempId));
           setError(upData.error ?? 'Could not upload image.');
           return;
         }
@@ -142,20 +199,22 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
       const res = await fetch(`/api/conversations/${activeId}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, mediaId })
+        body: JSON.stringify({ text: draftText, mediaId })
       });
       const data = await res.json();
       if (!res.ok) {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
         setError(data.error ?? 'Message failed.');
         return;
       }
-      setMessages((prev) => [...prev, data.message]);
-      setText('');
-      setChatFile(null);
-      setChatPreview(null);
-      setEmojiOpen(false);
-      await loadConversations();
+      setMessages((prev) => {
+        const alreadyHasReal = prev.some((m) => m.id === data.message.id);
+        if (alreadyHasReal) return prev.filter((m) => m.id !== tempId);
+        return prev.map((m) => (m.id === tempId ? data.message : m));
+      });
+      void loadConversations();
     } catch {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setError('Network error sending message.');
     } finally {
       setSending(false);
@@ -272,7 +331,9 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
                 </Link>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span className="chip chip-secure"><Lock size={11} /> Encrypted</span>
+                <span className="chip chip-secure">
+                  <Lock size={11} /> {liveConnected ? 'Live · Encrypted' : 'Encrypted'}
+                </span>
                 <button
                   type="button"
                   className="btn-glass btn-sm"
@@ -290,15 +351,18 @@ function MessagesInner({ refreshMe }: { refreshMe: () => Promise<void> }) {
               {messages.map((m) => (
                 <div
                   key={m.id}
+                  className="fade-in"
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: m.isMe ? 'flex-end' : 'flex-start',
-                    gap: 3
+                    gap: 3,
+                    opacity: m.id.startsWith('temp-') ? 0.68 : 1,
+                    transition: 'opacity 180ms ease'
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, maxWidth: '78%' }}>
-                    {m.isMe && (
+                    {m.isMe && !m.id.startsWith('temp-') && (
                       <button
                         type="button"
                         onClick={() => void deleteMessage(m.id)}

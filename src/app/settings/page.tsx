@@ -6,6 +6,7 @@ import { Camera, KeyRound, Lock, ShieldAlert, Trash2 } from 'lucide-react';
 import { AppShell, ClientUser } from '@/components/AppShell';
 import { Avatar } from '@/components/Avatar';
 import { COUNTRIES, GENDERS, INTEREST_SUGGESTIONS, LANGUAGES, LOOKING_FOR_OPTIONS } from '@/lib/constants';
+import { compressImage } from '@/lib/imageCompress';
 
 interface SessionRow {
   id: string;
@@ -80,9 +81,10 @@ function SettingsInner({ user, refreshMe }: { user: ClientUser; refreshMe: () =>
     const f = e.target.files?.[0];
     if (!f) return;
     setProfileErr('');
+    const compressed = await compressImage(f, { maxDim: 512, quality: 0.85 });
     const fd = new FormData();
     fd.append('scope', 'avatar');
-    fd.append('file', f);
+    fd.append('file', compressed);
     const up = await fetch('/api/uploads', { method: 'POST', body: fd });
     const upData = await up.json();
     if (!up.ok) {
