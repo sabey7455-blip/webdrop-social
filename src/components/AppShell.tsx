@@ -84,7 +84,7 @@ export function AppShell({ children }: AppShellProps) {
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div className="glass-card" style={{ padding: '26px 38px', display: 'flex', alignItems: 'center', gap: 14 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/webdrop-logo.jpg" alt="Webdrop" style={{ width: 34, height: 34, borderRadius: 10 }} />
+          <img src="/images/webdrop-logo.png" alt="Webdrop" style={{ width: 34, height: 34, borderRadius: 10 }} />
           <span className="font-display" style={{ fontSize: '1.35rem', letterSpacing: '0.02em' }}>
             Opening Webdrop…
           </span>
@@ -119,7 +119,7 @@ export function AppShell({ children }: AppShellProps) {
         <Link href="/feed" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '4px 8px 20px' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/webdrop-logo.jpg"
+            src="/images/webdrop-logo.png"
             alt="Webdrop logo"
             style={{ width: 38, height: 38, borderRadius: 12, border: '1px solid rgba(246,226,205,0.34)' }}
           />
@@ -183,7 +183,7 @@ export function AppShell({ children }: AppShellProps) {
       <header className="mobile-topbar glass-card">
         <Link href="/feed" style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/webdrop-logo.jpg" alt="Webdrop" style={{ width: 30, height: 30, borderRadius: 9 }} />
+          <img src="/images/webdrop-logo.png" alt="Webdrop" style={{ width: 30, height: 30, borderRadius: 9 }} />
           <span className="font-display" style={{ fontSize: '1.35rem', fontWeight: 600 }}>Webdrop</span>
         </Link>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

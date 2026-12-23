@@ -51,7 +51,7 @@ export default function LoginPage() {
         <Link href="/" style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/webdrop-logo.jpg"
+            src="/images/webdrop-logo.png"
             alt="Webdrop"
             style={{
               width: 48,
