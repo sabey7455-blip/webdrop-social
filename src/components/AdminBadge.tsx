@@ -25,10 +25,10 @@ export function AdminBadge({ size = 'sm', title = 'Administrator' }: AdminBadgeP
         letterSpacing: '0.09em',
         lineHeight: isMd ? '14px' : '13px',
         textTransform: 'uppercase',
-        color: '#fce6c2',
-        background: 'linear-gradient(135deg, rgba(164, 30, 52, 0.78) 0%, rgba(74, 14, 26, 0.88) 100%)',
-        border: '1px solid rgba(242, 206, 152, 0.62)',
-        boxShadow: 'inset 0 1px 0 rgba(255, 240, 212, 0.32), 0 2px 10px -2px rgba(212, 166, 108, 0.38)',
+        color: '#e6f4ff',
+        background: 'linear-gradient(135deg, rgba(29, 122, 232, 0.88) 0%, rgba(16, 68, 152, 0.92) 100%)',
+        border: '1px solid rgba(140, 206, 255, 0.72)',
+        boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 12px -2px rgba(46, 148, 255, 0.52)',
         backdropFilter: 'blur(8px)',
         WebkitBackdropFilter: 'blur(8px)',
         verticalAlign: 'middle',
@@ -36,7 +36,7 @@ export function AdminBadge({ size = 'sm', title = 'Administrator' }: AdminBadgeP
         flexShrink: 0
       }}
     >
-      <ShieldCheck size={isMd ? 12 : 10} strokeWidth={2.4} style={{ color: '#f3cf95', flexShrink: 0 }} />
+      <ShieldCheck size={isMd ? 12 : 10} strokeWidth={2.4} style={{ color: '#bfe3ff', flexShrink: 0 }} />
       <span>ADMIN</span>
     </span>
   );

@@ -22,6 +22,33 @@ export default function RegisterPage() {
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [uStatus, setUStatus] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle');
+  const [uSuggestions, setUSuggestions] = useState<string[]>([]);
+
+  React.useEffect(() => {
+    if (username.length < 3) {
+      setUStatus('idle');
+      setUSuggestions([]);
+      return;
+    }
+    setUStatus('checking');
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/auth/check-username?u=${encodeURIComponent(username)}`);
+        const data = await res.json();
+        if (data.available) {
+          setUStatus('available');
+          setUSuggestions([]);
+        } else {
+          setUStatus('taken');
+          setUSuggestions(data.suggestions ?? []);
+        }
+      } catch {
+        setUStatus('idle');
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [username]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -49,7 +76,7 @@ export default function RegisterPage() {
       if (!res.ok) {
         setError(data.error ?? 'Could not create account.');
       } else {
-        router.replace('/discover');
+        router.replace(`/u/${username}`);
       }
     } catch {
       setError('Network error. Please try again.');
@@ -107,18 +134,45 @@ export default function RegisterPage() {
             />
           </div>
 
-          <div className="pill-input-wrap">
-            <span className="pill-icon"><AtSign size={16} /></span>
-            <input
-              type="text"
-              className="pill-input has-left"
-              placeholder="Username (e.g. aarav_01)"
-              value={username}
-              onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
-              minLength={3}
-              maxLength={24}
-              required
-            />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div className="pill-input-wrap">
+              <span className="pill-icon"><AtSign size={16} /></span>
+              <input
+                type="text"
+                className="pill-input has-left"
+                placeholder="Username (e.g. aarav_01)"
+                value={username}
+                onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+                minLength={3}
+                maxLength={24}
+                required
+              />
+            </div>
+            {uStatus === 'available' && (
+              <span style={{ fontSize: '0.74rem', color: 'var(--success)', paddingLeft: 10 }}>
+                @{username} is available!
+              </span>
+            )}
+            {uStatus === 'taken' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingLeft: 6 }}>
+                <span style={{ fontSize: '0.74rem', color: 'var(--danger)' }}>
+                  @{username} is already taken. Try one of these:
+                </span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {uSuggestions.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className="chip"
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => setUsername(s)}
+                    >
+                      @{s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="pill-input-wrap">

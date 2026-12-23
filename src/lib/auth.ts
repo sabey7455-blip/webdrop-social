@@ -5,8 +5,8 @@ import { generateId, generateOpaqueToken, hashSessionToken } from './crypto';
 import { safeParseInterests } from './social';
 
 export const SESSION_COOKIE_NAME = 'webdrop_session';
-const SHORT_SESSION_MS = 24 * 60 * 60 * 1000;       // 24 hours
-const REMEMBER_SESSION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const SHORT_SESSION_MS = 365 * 24 * 60 * 60 * 1000;    // Stay signed in until explicit logout
+const REMEMBER_SESSION_MS = 365 * 24 * 60 * 60 * 1000; // 1 year persistent session
 
 export type UserRole = 'user' | 'admin';
 export type UserStatus = 'active' | 'suspended' | 'banned';

@@ -6,7 +6,7 @@ import { ArrowRight, Globe2, Lock, QrCode, Sparkles } from 'lucide-react';
 export default async function HomePage() {
   const user = await getSessionUser();
   if (user) {
-    redirect('/feed');
+    redirect(`/u/${user.username}`);
   }
 
   return (
